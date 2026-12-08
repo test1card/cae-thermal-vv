@@ -25,7 +25,7 @@ cae-thermal-vv/
 │   ├── energy_balance_check.py       # Steady & transient CSV energy-balance validator (stdlib-only)
 │   └── fourier_units_check.py        # Diffusivity, Fourier, Biot & SI/mm-tonne-s sanity (stdlib-only)
 └── tests/
-    └── test_validators.py            # Comprehensive stdlib unittest suite (25 tests)
+    └── test_validators.py            # Comprehensive stdlib unittest suite (28 tests)
 ```
 
 ## Quickstart CLI Examples

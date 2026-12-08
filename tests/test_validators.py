@@ -91,6 +91,50 @@ class TestGciCheck(unittest.TestCase):
         self.assertTrue(rep["metrics"]["four_grid_asymptotic_confirmed"])
         self.assertAlmostEqual(rep["metrics"]["asymptotic_order_drift_rel"], 0.0, places=9)
 
+    def test_strict_asymptotic_fails_when_coarse_four_grid_triplet_fails(self):
+        # P2-6b regression: fine triplet passes (p=2), coarse triplet (2,4,8) is oscillatory ->
+        # four_grid_asymptotic_confirmed=False; --strict-asymptotic MUST promote to FAIL (exit 1).
+        argv_base = [
+            "--h", "1", "2", "4", "8",
+            "--f", "100.01", "100.04", "100.16", "99",
+            "--formal-order", "2",
+        ]
+        code_warn, rep_warn = _run_cli(gci_check, argv_base)
+        self.assertEqual(code_warn, 0)
+        self.assertEqual(rep_warn["status"], "WARN")
+        self.assertFalse(rep_warn["metrics"]["four_grid_asymptotic_confirmed"])
+
+        code_strict, rep_strict = _run_cli(gci_check, [*argv_base, "--strict-asymptotic"])
+        self.assertEqual(code_strict, 1)
+        self.assertEqual(rep_strict["status"], "FAIL")
+        self.assertFalse(rep_strict["metrics"]["four_grid_asymptotic_confirmed"])
+        self.assertTrue(any("Coarser triplet" in r for r in rep_strict["reasons"]))
+
+    def test_strict_asymptotic_fails_uncorroborated_three_grid(self):
+        h = [1.0, 1.5, 2.25]
+        f = [10.0 + (hi ** 2.0) for hi in h]
+        code, rep = _run_cli(
+            gci_check,
+            ["--h", "1.0", "1.5", "2.25", "--f", *(str(v) for v in f), "--strict-asymptotic"],
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(rep["status"], "FAIL")
+        self.assertFalse(rep["metrics"]["asymptotic_confirmed"])
+
+    def test_unequal_r_sqrt_h_exact_p_half(self):
+        # phi = 10 + sqrt(h) on h = [1, 2, 3]: R = 1.303225 < R_crit = ln(2)/ln(1.5) = 1.709511 -> p = 0.5
+        h = [1.0, 2.0, 3.0]
+        f = [10.0 + math.sqrt(hi) for hi in h]
+        code, rep = _run_cli(
+            gci_check,
+            ["--h", "1", "2", "3", "--f", *(repr(v) for v in f), "--formal-order", "0.5", "--strict-asymptotic"],
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(rep["status"], "PASS")
+        pt = rep["metrics"]["primary_triplet"]
+        self.assertAlmostEqual(pt["p_obs"], 0.5, places=10)
+        self.assertAlmostEqual(pt["f_ext21"], 10.0, places=10)
+
     def test_oscillatory_r_fails(self):
         # eps21 = +0.05, eps32 = -0.10 -> R = -0.5 < 0
         code, rep = _run_cli(
