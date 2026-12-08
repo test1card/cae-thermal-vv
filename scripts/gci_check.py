@@ -337,10 +337,15 @@ def evaluate_gci(
     if len(triplets) >= 2 and status == "PASS":
         coarse_t = triplets[1]
         if coarse_t["triplet_status"] != "PASS":
-            warnings.append(
+            msg = (
                 f"Coarser triplet (2,3,4) did not pass monotonically ({coarse_t['regime']}); "
                 "4-grid asymptotic confirmation not established"
             )
+            if strict_asymptotic:
+                reasons.append(msg)
+                status = "FAIL"
+            else:
+                warnings.append(msg)
         else:
             p123 = primary["p_obs"]
             p234 = coarse_t["p_obs"]
@@ -378,15 +383,20 @@ def evaluate_gci(
                     warnings.append(msg)
         elif not four_grid_asymptotic_confirmed:
             if primary["equal_r"]:
-                warnings.append(
+                msg = (
                     "Equal-r 3-grid AR = GCI_32/(r^p*GCI_21) algebraically degenerates to |f1/f2| "
                     "and does NOT prove asymptotic convergence; supply --formal-order and/or a 4th grid"
                 )
             else:
-                warnings.append(
+                msg = (
                     "3-grid AR algebraically degenerates to |f1/f2| when p is fitted from the same "
                     "3 grids; supply --formal-order and/or a 4th grid to confirm asymptotic range"
                 )
+            if strict_asymptotic:
+                reasons.append(msg)
+                status = "FAIL"
+            else:
+                warnings.append(msg)
 
     if status != "FAIL" and max_gci_pct is not None:
         gci_pct = primary.get("gci_fine_pct")
@@ -468,7 +478,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--strict-asymptotic",
         action="store_true",
-        help="Promote formal-order / 4-grid asymptotic mismatch from WARN to FAIL",
+        help="Require confirmed asymptotic range: promote formal-order mismatch, failed/unconfirmed 4-grid check, or uncorroborated 3-grid AR from WARN to FAIL",
     )
     return parser
 
